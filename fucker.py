@@ -301,6 +301,8 @@ class Fucker:
         for i in zhidao_ids:
             try:
                 self.fuckZhidaoCourse(i)
+            except CaptchaException:
+                raise
             except Exception as e:
                 logger.exception(e)
                 continue
@@ -473,7 +475,7 @@ class Fucker:
                             self._bark("fuckZHS","需要提供验证码")
                             tprint(prefix)
                             tprint(f"{prefix}##Captcha required\a\n")
-                            return
+                            raise
                         except Exception as e:
                             logger.exception(e)
                             self._pushplus("fuckZHS",e)

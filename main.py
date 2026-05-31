@@ -6,7 +6,7 @@ import requests
 import platform
 from functools import partial
 from contextlib import suppress
-from fucker import Fucker
+from fucker import CaptchaException, Fucker
 from logger import logger
 from ObjDict import ObjDict
 from utils import showImage, cookie_jar_to_list
@@ -120,6 +120,13 @@ parser.add_argument("--noexam", type=bool,
 
 args = parser.parse_args()
 
+def exit_on_captcha():
+    print(
+        "Captcha required. 请先在浏览器里完成智慧树验证码；"
+        "如果仍然反复出现，可以删除 cookies.json 后重新扫码登录。"
+    )
+    exit(2)
+
 course = args.course
 username = args.username or config.username
 password = args.password or config.password
@@ -226,6 +233,7 @@ if not cookies_loaded:
 
 if args.aicourse:
     course_id, class_id = args.aicourse
+    captcha_required = False
     try:
         def validate_config(config):
             ai_config = config.get("ai", {})
@@ -273,10 +281,14 @@ if args.aicourse:
             no_exam = False
 
         fucker.fuckAiCourse(course_id, class_id, aiConfig=config.ai, no_exam = no_exam)
+    except CaptchaException:
+        captcha_required = True
     except Exception as e:
         logger.exception(e)
         print(f"Error when fucking AI course {course_id}:\n{e}")
     finally:
+        if captcha_required:
+            exit_on_captcha()
         print("AI exam finished")
         exit(0)
 
@@ -303,7 +315,10 @@ if not course and os.path.isfile(exec_list):
 
 # still not found?
 if not course:
-    fucker.fuckWhatever()
+    try:
+        fucker.fuckWhatever()
+    except CaptchaException:
+        exit_on_captcha()
     exit(0)
 
 # auto detect mode
@@ -314,12 +329,16 @@ for c in course.copy():
                 fucker.fuckVideo(course_id=c, video_id=v)
                 print(f"fucked {v}")
                 args.videos.remove(v)
+            except CaptchaException:
+                exit_on_captcha()
             except Exception:
                 pass
     else:
         try:
             fucker.fuckCourse(course_id=c)
             course.remove(c)
+        except CaptchaException:
+            exit_on_captcha()
         except Exception as e:
             logger.exception(e)
             print(f"Error when fucking course {c}:\n{e}")
